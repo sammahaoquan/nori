@@ -1,0 +1,11 @@
+.DS_Store
+.env*
+node_modules/
+.vercel/
+.next/
+test-results/
+*.log
+*.local
+!.env.example
+*.pem
+*.key
