@@ -1,5 +1,5 @@
 
-// Local-only storage. No password or session key is saved to disk.
+// Local storage and cloud adapter. No password or session key is saved to disk.
 let student=null,session=null,dbPromise,guestFiles=new Map()
 const uid=()=>crypto.randomUUID()
 const encode=value=>new TextEncoder().encode(value)
@@ -51,6 +51,7 @@ async function unlock(email,password,register){
 }
 // Optimistic version check prevents two open tabs from silently replacing each other's progress.
 async function commit(file=null,remove=null){
+ if(session?.cloud)return noriCloud.save(file,remove)
  if(!session){
   if(file)guestFiles.set(file.id,file.blob)
   if(remove)guestFiles.delete(remove)
@@ -78,6 +79,7 @@ async function commit(file=null,remove=null){
  })
 }
 async function getFile(meta){
+ if(session?.cloud)return noriCloud.download(meta)
  if(!session)return guestFiles.get(meta.id)
  return new Blob([await unseal(await read('files',meta.id),meta.id)],{type:meta.mime})
 }

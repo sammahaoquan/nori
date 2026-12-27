@@ -1,3 +1,5 @@
+const cloudMode=$('#app').dataset.mode==='cloud'
+const edition=cloudMode?'Supabase':'Local edition'
 
 let page='signin',register=false,busy=false,timer
 const value=id=>$('#'+id).value.trim(),num=id=>Number(value(id))
@@ -12,14 +14,14 @@ function header(){
  const brand=B(student?.name?'go:home':'noop',logo,'brand','','','aria-label="Nori"')
  const active=['practice','setup','exercise','result'].includes(page)?1:['progress','mistake','plan','preview','builder','session','edit'].includes(page)?2:0
  const tabs=['Learn','Practice','Progress'].map((t,i)=>B('go:'+['home','practice','progress'][i],t,'',['BookOpen','Layers','ChartNoAxesColumn'][i],'',i===active?'aria-current="page"':'')).join('')
- const person=student?.name?B('go:account',`<span class="avatar">${esc(student.name[0].toUpperCase())}</span><span class="ava-name">${esc(student.name)}</span>${icon('ChevronDown',16)}`,'','','','aria-label="Account"'):tag('Local edition')
+ const person=student?.name?B('go:account',`<span class="avatar">${esc(student.name[0].toUpperCase())}</span><span class="ava-name">${esc(student.name)}</span>${icon('ChevronDown',16)}`,'','','','aria-label="Account"'):tag(edition)
  return `<header class="top">${wrap('head',brand+(student?.name?`<nav aria-label="Study areas">${tabs}</nav>`:'<span></span>')+wrap('who',person))}</header>`
 }
 function show(k,stay=false){
  closeDialog();releasePreview()
  if(page==='review'&&k!=='review')schoolwork=null
  page=k;document.title='Nori · '+({home:'Learn',exercise:'Practice',signin:'Welcome',plan:'Revision plan'}[k]||k[0].toUpperCase()+k.slice(1))
- $('#app').innerHTML=header()+views[k]()+wrap('localfooter',student?(session?'Saved in this browser · Local edition':'Guest session · Changes disappear on reload'):'Local edition · No cloud connection')
+ $('#app').innerHTML=header()+views[k]()+wrap('localfooter',student?(session?(session.cloud?'Supabase · Signed in':'Saved in this browser · Local edition'):'Guest session · Changes disappear on reload'):cloudMode?'Supabase · Email sign-in':'Local edition · No cloud connection')
  if(!stay){window.scrollTo(0,0);$('main').focus({preventScroll:true})}
 }
 function topicCards(){
@@ -27,7 +29,20 @@ function topicCards(){
  return wrap('trio',ids.map(i=>B('lesson:'+i,glyph(i)+`<span class="arrow">${icon('ArrowUpRight')}</span><span><span class="round">${topics[i]}</span><small>${maths[i].chapter}</small></span>`,'topic')).join(''))
 }
 const views={...workViews,...scheduleViews,...studyViews,
+ confirmEmail(){return region('tiny',face+gap+title('Check your inbox','Confirm your email using the link from Supabase, then return here to sign in.')+tools(jump('signin','Back to sign in','btn')))},
+ resetSent(){return region('tiny',title('Check your inbox','If the address is registered, a password reset link will arrive shortly. Open it in this browser.')+tools(jump('signin','Back to sign in','btn')))},
+ changePassword(){return region('tiny',title('Choose a new password')+wrap('fields',input('pass','New password','','password','minlength="8" autocomplete="new-password"')+B('changePassword','Change password')))},
+ cloudError(){return region('tiny',title('Could not open your profile','Check your connection. If the maths library is missing, the project owner can run 002_maths.sql in Supabase and retry.')+tools(B('refresh','Retry')+B('logoutCloud','Sign out','txt')))},
  signin(){
+  if(cloudMode){
+   const fields=input('email','Email address','','email','autocomplete="username" required')+
+    input('pass','Password','','password',`autocomplete="${register?'new-password':'current-password'}" minlength="8" required`)+
+    B('login',register?'Create account':'Sign in','btn full','','ArrowRight')+
+    (register?'':B('recover','Send password reset link','txt full'))+
+    B('register',register?'Already registered? Sign in':'Create an account','txt full')+
+    B('guest','Try as guest','outline full')+wrap('small','Your account saves your study history and files in Supabase. Guest work stays in this tab.')
+   return region('',wrap('auth',wrap('authaside',art+wrap('middle','<h2>One topic at a time.</h2>'+sub('Maths lessons, practice and revision.')))+wrap('side',title(register?'Create an account':'Study with Nori',register?'Use at least eight characters and confirm your email.':'Sign in to continue across devices.')+wrap('fields',fields))))
+  }
   const side=title(register?'Create a profile':'Study with Nori',register?'Use a separate local password. Password recovery is unavailable.':'Sign in on this browser or start as a guest.')+
    wrap('fields',input('email','Email address','','email','autocomplete="username" required')+input('pass','Password','','password',`autocomplete="${register?'new-password':'current-password'}" minlength="8" required`)+
    B('login',register?'Create local account':'Sign in','btn full','','ArrowRight')+B('register',register?'Already registered? Sign in':'Create a local account','txt full')+B('guest','Try as guest','outline full')+wrap('small','Local accounts stay in this browser. Clearing its data removes them.'))
@@ -53,7 +68,7 @@ const views={...workViews,...scheduleViews,...studyViews,
    wrap('panelbar',a?wrap('grow',kicker(shortDay(a.date)+' · '+a.time,'CalendarDays')+wrap('round',topics[a.topic])+wrap('small mt10',modeLabel(a)+' · '+esc(a.reason)))+B('launch:'+a.date,'Start','btn mini','','ArrowRight'):wrap('grow',`<h3>${student.plan.length?'Your next week':'Make a revision plan'}</h3>`+sub('Use schoolwork and recent practice.'))+B('configure','Plan revision','btn mini'))+
    section('Mistake bank')+(student.mistakes.length?sectionList(student.mistakes.map(m=>row('mistake:'+m.id,esc(m.q),topics[m.topic],glyph(m.topic)))):sub('Save a missed question or confirm a mistake from a worksheet.')))
  },
- account(){return region('slim',back('home','Learn')+title(esc(student.name),session?esc(session.email):'Guest · Temporary session')+gap+sectionList([row('go:profile','Study profile',profileText(),tile('School')),row('go:files','My schoolwork',`${student.files.length} saved`,tile('FolderOpen')),row('go:plan','Revision plan','Review your schedule',tile('CalendarDays','green'))])+section('Local edition')+info('Lessons, question generation, hints and scheduling run here. AI services and cloud sync are off. Your work stays in this browser.','Info','green')+tools(B('logout',session?'Sign out':'End guest session','outline','LogOut')))}
+ account(){return region('slim',back('home','Learn')+title(esc(student.name),session?esc(session.email):'Guest · Temporary session')+gap+sectionList([row('go:profile','Study profile',profileText(),tile('School')),row('go:files','My schoolwork',`${student.files.length} saved`,tile('FolderOpen')),row('go:plan','Revision plan','Review your schedule',tile('CalendarDays','green'))])+section(session?.cloud?'Your account':'Local edition')+info(session?.cloud?'Your schoolwork and study history sync with Supabase. Questions and hints still use the maths library. AI is off.':'Lessons, question generation, hints and scheduling run here. AI services and cloud sync are off. Your work stays in this browser.','Info','green')+tools(B('logout',session?'Sign out':'End guest session','outline','LogOut')))}
 }
 const actions={...studyActions,...workActions,...scheduleActions,
  noop(){},close:closeDialog,go(k){k==='plan'?showWeek():show(k)},
@@ -61,6 +76,10 @@ const actions={...studyActions,...workActions,...scheduleActions,
  async login(){
   const email=value('email').toLowerCase(),pass=$('#pass').value
   if(!$('#email').checkValidity()||pass.length<8)throw Error('Enter a valid email and a password of at least 8 characters.')
+  if(cloudMode){
+   $('#pass').value=''
+   return noriCloud.login(email,pass,register)
+  }
   await unlock(email,pass,register);register=false;show(student.name?'home':'profile')
  },
  guest(){session=null;student=emptyStudent();show('profile')},
@@ -71,7 +90,11 @@ const actions={...studyActions,...workActions,...scheduleActions,
   Object.assign(student,{name,grade:num('grade')+9,tier:num('tier'),topic:num('topic'),goal:value('goal')})
   await commit();show(first?'start':'home')
  },
- logout(){if(session)return actions.exit();modal('End guest session?',sub('All guest work will be lost.')+tools(B('exit','End session','danger')+B('close','Cancel','txt')))},
+ recover(){return noriCloud.recover()},
+ changePassword(){return noriCloud.change()},
+ refresh(){location.reload()},
+ async logoutCloud(){await noriCloud.logout();actions.exit()},
+ async logout(){if(session?.cloud)return actions.logoutCloud();if(session)return actions.exit();modal('End guest session?',sub('All guest work will be lost.')+tools(B('exit','End session','danger')+B('close','Cancel','txt')))},
  exit(){
   student=session=current=draft=proposal=schoolwork=settings=null;register=false;guestFiles.clear()
   show('signin')
@@ -84,14 +107,14 @@ async function dispatch(action){
  const before=student&&structuredClone(student),beforeRevision=session?.revision
  try{await actions[name](...args)}
  catch(error){
-  if(before&&session?.revision===beforeRevision){student=before;current=student.sets.find(x=>x.id===current?.id)}
+  if(before&&student&&session?.revision===beforeRevision){student=before;current=student.sets.find(x=>x.id===current?.id)}
   notice(error.message||'Could not complete that action.')
  }finally{busy=false}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b&&!b.disabled)dispatch(b.dataset.do)})
 document.addEventListener('keydown',e=>{
  if(e.key!=='Enter'||$('#dialog').open)return
- if(e.target.id==='pass')dispatch('login')
+ if(e.target.id==='pass')dispatch(page==='changePassword'?'changePassword':'login')
  if(e.target.id==='number'&&!item().attempt)dispatch('check')
 })
 document.addEventListener('input',e=>{
@@ -104,5 +127,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  if(page==='setup'&&e.target.id==='topic'){settings.id=+e.target.value;settings.source=null;show('setup',true)}
 })
-show('signin')
-
+if(cloudMode){
+ $('#app').innerHTML=region('tiny',title('Opening Nori…'))
+ if(typeof noriCloud==='undefined')show('cloudError')
+ else noriCloud.start().catch(error=>{show('cloudError');notice(error.message)})
+}else show('signin')

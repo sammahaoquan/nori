@@ -80,9 +80,11 @@ const workActions={
   const id=uid(),record={id,topic,name:m.name,marked:m.marked,body,mime:m.file?.type}
   student.files.unshift(record)
   if(m.marked)student.mistakes.unshift({id:uid(),topic,q:body.slice(0,200),reason:value('correction'),source:id,level:defaultLevel(),at:Date.now()})
+  student.topic=topic
+  student.recent=[topic,...student.recent.filter(t=>t!==topic)].slice(0,12)
   await commit(m.file?{id,blob:m.file}:null)
   schoolwork=null
-  await lesson(topic,id)
+  topicID=topic;sourceID=id;lessonDate=null;show('lesson')
  },
  async source(id){
   const f=fileById(id)
