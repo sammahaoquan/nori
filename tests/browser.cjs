@@ -22,7 +22,7 @@ const {resolve}=require('node:path')
   if(reg)await act('register')
   await fill('email',email+'@example.org');await fill('pass','Temporary-TEST-only')
   await act('login')
-  if(reg){await route('profile');await fill('name',email);await act('savePersonal');await act('savePersonal');await route('startingPoints')}
+  if(reg){await route('profile');await fill('name',email);await p.selectOption('#yearGroup','3');await act('savePersonal');await act('skipPersonal');await route('startingPoints')}
  }
  try{
   await p.goto(pathToFileURL(resolve(process.env.ENTRY||'public/index.html')).href)
@@ -77,7 +77,7 @@ const {resolve}=require('node:path')
   await fill('email','Sam@example.org');await fill('pass','Incorrect-Test-Password')
   await act('login');await route('signin')
   assert.equal(await p.evaluate(()=>student),null)
-  await act('guest');await fill('name','Guest');await act('savePersonal');await act('savePersonal')
+  await act('guest');await fill('name','Guest');await p.selectOption('#yearGroup','3');await act('savePersonal');await act('skipPersonal')
   await act('go:topics');await act('lesson:3');await act('practice:0');await act('begin');await route('exercise')
   await p.reload();await route('signin')
   assert.deepEqual(errors,[])

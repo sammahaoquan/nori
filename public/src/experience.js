@@ -2,23 +2,29 @@
 // Personal onboarding and transparent, evidence-based revision.
 let onboardingStep=0,planLayout='agenda'
 const learningData=()=>student.learning||{}
+const yearGroups=['Choose your year group','Year 9','Year 10','Year 11','Year 12','Year 13','Other / not sure']
 function personalFields(step){
  const d=learningData()
- if(step===0)return input('name','What should Nori call you?',student.name,'text','maxlength="28" autocomplete="given-name"')+wrap('pair prefs',select('grade','Class',['Grade 9','Grade 10'],student.grade-9)+select('tier','Maths tier',tiers,student.tier))+input('goal','What would you like to achieve?',d.goal||student.goal,'text','maxlength="200" placeholder="Feel confident in my next maths exam"')
- return ['history','struggles','achievements'].map((key,i)=>`<label>${['How has studying maths been so far?','What feels difficult right now?','What are you proud of, however small?'][i]}<textarea id="${key}" rows="2" maxlength="500" placeholder="${['Your routine, recent grades or past experience','A topic, exam pressure or knowing where to start','A breakthrough, a habit or a recent result'][i]}">${esc(d[key]||'')}</textarea></label>`).join('')
+ if(step===0)return input('name','What should Nori call you?',student.name,'text','maxlength="28" autocomplete="given-name"')+select('yearGroup','What year group are you in?',yearGroups,Math.max(0,yearGroups.indexOf(d.yearGroup)))+input('goal','What would you like to achieve? (optional)',d.goal||student.goal,'text','maxlength="200" placeholder="Feel confident in my next maths exam"')
+ return input('averageGrade','Your usual maths grade or score (optional)',d.averageGrade||'','text','maxlength="60" placeholder="For example, Grade 6 or 70%"')+['history','struggles','achievements'].map((key,i)=>`<label>${['How has studying maths been so far?','What feels difficult right now?','What are you proud of, however small?'][i]}<textarea id="${key}" rows="2" maxlength="500" placeholder="${['Your routine or past experience','A topic, exam pressure or knowing where to start','A breakthrough, a habit or a recent result'][i]}">${esc(d[key]||'')}</textarea></label>`).join('')
 }
-views.profile=()=>region('slim onboarding',kicker(`Getting to know you · ${onboardingStep+1} of 2`)+title(onboardingStep?'Your story matters':'Let’s make maths feel more manageable',onboardingStep?'Share only what feels useful. These answers are optional.':'Start with your goals. We’ll suggest topics afterwards.')+wrap('fields',personalFields(onboardingStep))+tools(B('savePersonal',onboardingStep?'Find my starting points':'Continue','btn','','ArrowRight')+(onboardingStep?B('personalBack','Back','txt'):student.name?jump('home','Not now','txt'):B('logout','Sign out','txt'))))
+views.profile=()=>region('slim onboarding',kicker(onboardingStep?'A little more about you · Optional':'Getting to know you')+title(onboardingStep?'Anything else you’d like to share?':'Let’s find your starting point',onboardingStep?'Skip this and start studying, or share what would help us support you.':'Just your name and year group to begin. You can add more later.')+wrap('fields',personalFields(onboardingStep))+tools(B('savePersonal',onboardingStep?'Find my starting points':'Continue','btn','','ArrowRight')+(onboardingStep?B('skipPersonal','Skip for now','txt')+B('personalBack','Back','txt'):student.learning?.completed?jump('home','Cancel','txt'):B('logout','Sign out','txt'))))
+function readOptionalPersonal(){return {averageGrade:value('averageGrade'),history:value('history'),struggles:value('struggles'),achievements:value('achievements')}}
 actions.savePersonal=async()=>{
  if(!onboardingStep){
   if(!value('name'))throw Error('Enter your first name.')
-  Object.assign(student,{name:value('name'),grade:num('grade')+9,tier:num('tier'),goal:value('goal'),learning:{...learningData(),goal:value('goal')}})
+  if(!num('yearGroup'))throw Error('Choose your year group, or select Other / not sure.')
+  Object.assign(student,{name:value('name'),goal:value('goal'),learning:{...learningData(),yearGroup:yearGroups[num('yearGroup')],goal:value('goal')}})
   await commit();onboardingStep=1;show('profile');return
  }
- student.learning={...learningData(),history:value('history'),struggles:value('struggles'),achievements:value('achievements'),completed:true}
+ student.learning={...learningData(),...readOptionalPersonal(),completed:true}
  await commit();onboardingStep=0;show('startingPoints')
 }
-actions.personalBack=()=>{onboardingStep=0;show('profile')}
-views.startingPoints=()=>region('slim',kicker('Your starting points')+title('A small first step','Based on what you shared and your tier. These suggestions are starting points, not a diagnosis.')+sectionList(suggestTopics(learningData()).map(x=>row('lesson:'+x.id,topics[x.id],x.reason,glyph(x.id))))+tools(jump('upload','Use my notes instead','btn','Upload')+jump('topics','Explore all topics','txt'))+sub('You can change your profile or start without uploading anything.'))
+actions.skipPersonal=()=>actions.savePersonal()
+actions.personalBack=()=>{student.learning={...learningData(),...readOptionalPersonal()};onboardingStep=0;show('profile')}
+actions.examSettings=()=>modal('Exam settings',sub('Choose your exam tier if you know it. Your average grade does not decide your tier.')+select('examTier','Exam tier',tiers,student.tier)+tools(B('saveExamTier','Save')))
+actions.saveExamTier=async()=>{student.tier=num('examTier');await commit();show('account')}
+views.startingPoints=()=>region('slim',kicker('Your starting points')+title('A small first step','Choose a suggested topic or use your own notes. You can change your starting point any time.')+sectionList(suggestTopics(learningData()).map(x=>row('lesson:'+x.id,topics[x.id],x.reason,glyph(x.id))))+tools(jump('upload','Use my notes instead','btn','Upload')+jump('topics','Explore all topics','txt'))+sub('You can change your profile or start without uploading anything.'))
 const confidenceLabels=['Not rated','Needs work','Reviewing','Feeling confident']
 function evidenceFor(id){
  const a=student.attempts.filter(x=>x.topic===id&&x.format===0).slice(-5)

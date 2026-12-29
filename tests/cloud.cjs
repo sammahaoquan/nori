@@ -85,7 +85,7 @@ async function intercept(route){
   await view('signin')
   await act('register');await login('first');await view('confirmEmail');await act('go:signin')
   await login('first');await view('profile')
-  await p.fill('#name','First');await p.fill('#goal','Understand algebra');await act('savePersonal');await p.fill('#struggles','Simultaneous equations');await act('savePersonal');await view('startingPoints')
+  await p.fill('#name','First');await p.fill('#goal','Understand algebra');await p.selectOption('#yearGroup','3');await act('savePersonal');await p.fill('#struggles','Simultaneous equations');await act('savePersonal');await view('startingPoints')
   await act('go:upload')
   const image=await p.screenshot()
   await p.setInputFiles('#file',{name:'triangle.png',mimeType:'image/png',buffer:image})
@@ -97,6 +97,7 @@ async function intercept(route){
   assert.deepEqual(await p.evaluate(()=>[student.name,student.files.length,student.plan.length,student.attempts.length,student.sets[0].pos]),['First',1,5,1,1])
   assert.equal(objects.size,1)
   assert.equal(await p.evaluate(()=>student.learning.struggles),'Simultaneous equations')
+  assert.equal(await p.evaluate(()=>student.learning.yearGroup),'Year 11')
   await act('go:account');await act('go:files')
   const id=db.sources[0].id
   await act('source:'+id);await act('removeFile:'+id);await act('deleteFile:'+id)
@@ -107,7 +108,7 @@ async function intercept(route){
   await act('logout');await p.fill('#email','first@example.invalid');await act('recover');await view('resetSent')
   await act('go:signin');await act('guest');await view('profile')
   const count=requests.length
-  await p.fill('#name','Guest');await act('savePersonal');await act('savePersonal');await act('go:topics');await act('lesson:2')
+  await p.fill('#name','Guest');await p.selectOption('#yearGroup','3');await act('savePersonal');await act('skipPersonal');await act('go:topics');await act('lesson:2')
   assert.equal(requests.length,count)
   assert.deepEqual(failures,[])
   console.log('Mocked cloud tests passed: confirmation, sign-in, recovery request, session restore, progress, Storage, ownership, guest mode.')
