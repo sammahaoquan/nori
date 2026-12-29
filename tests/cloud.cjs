@@ -108,7 +108,7 @@ async function intercept(route){
   await act('logout');await p.fill('#email','first@example.invalid');await act('recover');await view('resetSent')
   await act('go:signin');await act('guest');await view('profile')
   const count=requests.length
-  await p.fill('#name','Guest');await p.selectOption('#yearGroup','3');await act('savePersonal');await act('skipPersonal');await act('go:topics');await act('lesson:2')
+  await p.fill('#name','Guest');await p.selectOption('#yearGroup','3');await act('savePersonal');await act('skipPersonal');await act('lesson:2')
   assert.equal(requests.length,count)
   assert.deepEqual(failures,[])
   console.log('Mocked cloud tests passed: confirmation, sign-in, recovery request, session restore, progress, Storage, ownership, guest mode.')
