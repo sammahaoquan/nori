@@ -52,7 +52,7 @@ const views={...workViews,...scheduleViews,...studyViews,
   return region('slim',(student.name?back('account','Account'):kicker('Pearson Edexcel International GCSE'))+title('Your maths profile','Mathematics A · Choose where to begin.')+
    wrap('fields',input('name','First name',student.name,'text','maxlength="28" autocomplete="given-name"')+wrap('pair prefs',select('grade','Class',['Grade 9','Grade 10'],student.grade-9)+select('tier','Tier',tiers,student.tier))+select('topic','Current topic',topics,student.topic)+input('goal','Study goal (optional)',student.goal,'text','maxlength="100"')+B('profile','Save profile','btn','','ArrowRight')+(!student.name?B('logout','Sign out','txt'):'')))
  },
- start(){return region('medium',wrap('middle mt30',face+gap+title('Where would you like to start?','Use your schoolwork or the Edexcel syllabus.'))+wrap('duo mt30',B('go:upload',tile('Upload','blue big')+'<span class="round">Add schoolwork</span><small>Notes, a chapter or a marked paper</small>','actioncard')+B('go:topics',tile('BookOpen','green big')+'<span class="round">Start without notes</span><small>Explore 20 maths topics</small>','actioncard')))},
+ start(){return region('medium',wrap('middle mt30',face+gap+title('Where would you like to start?','Use your schoolwork or the Edexcel syllabus.'))+wrap('duo mt30',B('go:upload',tile('Upload','blue big')+'<span class="round">Add schoolwork</span><small>Notes, a chapter or a marked paper</small>','actioncard')+B('go:topics',tile('BookOpen','green big')+'<span class="round">Start without notes</span><small>Explore your maths library</small>','actioncard')))},
  home(){
   const a=pending(),unfinished=student.sets.find(x=>!x.finished)
   const heading=a?topics[a.topic]:unfinished?esc(unfinished.title):topics[student.topic]
@@ -80,7 +80,7 @@ const actions={...studyActions,...workActions,...scheduleActions,
    $('#pass').value=''
    return noriCloud.login(email,pass,register)
   }
-  await unlock(email,pass,register);register=false;show(student.name?'home':'profile')
+  await unlock(email,pass,register);register=false;show(student.name&&student.learning?.completed?'home':'profile')
  },
  guest(){session=null;student=emptyStudent();show('profile')},
  async profile(){
@@ -103,13 +103,14 @@ const actions={...studyActions,...workActions,...scheduleActions,
 async function dispatch(action){
  if(busy)return
  busy=true
+ document.body.classList.add('working');$('#app').setAttribute('aria-busy','true')
  const [name,...args]=action.split(':')
  const before=student&&structuredClone(student),beforeRevision=session?.revision
  try{await actions[name](...args)}
  catch(error){
   if(before&&student&&session?.revision===beforeRevision){student=before;current=student.sets.find(x=>x.id===current?.id)}
   notice(error.message||'Could not complete that action.')
- }finally{busy=false}
+ }finally{busy=false;document.body.classList.remove('working');$('#app').removeAttribute('aria-busy')}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b&&!b.disabled)dispatch(b.dataset.do)})
 document.addEventListener('keydown',e=>{
@@ -127,8 +128,3 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  if(page==='setup'&&e.target.id==='topic'){settings.id=+e.target.value;settings.source=null;show('setup',true)}
 })
-if(cloudMode){
- $('#app').innerHTML=region('tiny',title('Opening Nori…'))
- if(typeof noriCloud==='undefined')show('cloudError')
- else noriCloud.start().catch(error=>{show('cloudError');notice(error.message)})
-}else show('signin')

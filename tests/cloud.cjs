@@ -5,7 +5,7 @@ const assert=require('node:assert/strict')
 const {randomUUID}=require('node:crypto')
 const fake='https://norimockabcdefghijkl.supabase.co'
 const accounts=new Map(),objects=new Map(),requests=[],failures=[]
-const db={profiles:[],student_subjects:[],sources:[],curricula:[{id:randomUUID()}],topics:Array.from({length:20},(_,i)=>({code:'4ma1-'+i,id:randomUUID()}))}
+const db={profiles:[],student_subjects:[],sources:[],curricula:[{id:randomUUID()}],topics:Array.from({length:44},(_,i)=>({code:'4ma1-'+i,id:randomUUID()}))}
 function identity(email){
  if(!accounts.has(email))accounts.set(email,{id:randomUUID(),email,role:'authenticated',aud:'authenticated'})
  return accounts.get(email)
@@ -85,7 +85,7 @@ async function intercept(route){
   await view('signin')
   await act('register');await login('first');await view('confirmEmail');await act('go:signin')
   await login('first');await view('profile')
-  await p.fill('#name','First');await act('profile');await view('start')
+  await p.fill('#name','First');await p.fill('#goal','Understand algebra');await act('savePersonal');await p.fill('#struggles','Simultaneous equations');await act('savePersonal');await view('startingPoints')
   await act('go:upload')
   const image=await p.screenshot()
   await p.setInputFiles('#file',{name:'triangle.png',mimeType:'image/png',buffer:image})
@@ -96,6 +96,7 @@ async function intercept(route){
   await p.reload();await view('home')
   assert.deepEqual(await p.evaluate(()=>[student.name,student.files.length,student.plan.length,student.attempts.length,student.sets[0].pos]),['First',1,5,1,1])
   assert.equal(objects.size,1)
+  assert.equal(await p.evaluate(()=>student.learning.struggles),'Simultaneous equations')
   await act('go:account');await act('go:files')
   const id=db.sources[0].id
   await act('source:'+id);await act('removeFile:'+id);await act('deleteFile:'+id)
@@ -106,7 +107,7 @@ async function intercept(route){
   await act('logout');await p.fill('#email','first@example.invalid');await act('recover');await view('resetSent')
   await act('go:signin');await act('guest');await view('profile')
   const count=requests.length
-  await p.fill('#name','Guest');await act('profile');await act('go:topics');await act('lesson:2')
+  await p.fill('#name','Guest');await act('savePersonal');await act('savePersonal');await act('go:topics');await act('lesson:2')
   assert.equal(requests.length,count)
   assert.deepEqual(failures,[])
   console.log('Mocked cloud tests passed: confirmation, sign-in, recovery request, session restore, progress, Storage, ownership, guest mode.')

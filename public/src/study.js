@@ -46,6 +46,7 @@ async function advance(){
  if(current.pos+1<current.items.length)current.pos++
  else{
   current.finished=true
+  recordReview(current)
   const planned=sessionFor(current.date)
   if(planned&&planned.topic===current.topic&&planned.mode===current.format)planned.done=true
  }

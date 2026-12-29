@@ -17,9 +17,12 @@ function ranking(p){
   scores.set(topic,v)
  }
  const files=student.files.filter(f=>p.sources.includes(f.id))
- for(const f of files)add(f.topic,f.marked?13:6,f.marked?'Confirmed mistake on '+f.name:'From '+f.name,f.marked?0:2,f.id)
+ for(const f of files)for(const id of new Set([f.topic,...(f.outline||[]).map(x=>x.topic)]))add(id,f.marked?13:6,f.marked?'Confirmed mistake on '+f.name:'From '+f.name,f.marked?0:2,f.id)
  for(const m of student.mistakes)if(!m.source)add(m.topic,8,'Saved quiz mistake',0)
  for(const t of maths){
+  const memory=student.reviewMemory?.[t.id]
+  if(memory?.due<=today())add(t.id,16,'Review due after your last practice',0)
+  if(student.confidence?.[t.id]===1)add(t.id,5,'You marked this as needing work',0)
   const rec=student.attempts.filter(x=>x.topic===t.id).slice(-8)
   const quiz=rec.filter(x=>x.format===0&&!x.skip)
   const latest=quiz.slice(-2)
@@ -33,7 +36,7 @@ function ranking(p){
  if(!scores.has(p.topic))add(p.topic,4,'Your chosen topic',2)
  for(const id of student.recent)if(!scores.has(id))add(id,2,'Recently studied',1)
  for(const t of maths)if(!scores.has(t.id))add(t.id,1,'Edexcel Maths A · '+t.chapter,2)
- return [...scores.values()].sort((a,b)=>b.points-a.points)
+ return [...scores.values()].filter(x=>student.tier===1||!maths[x.topic].higher).sort((a,b)=>b.points-a.points)
 }
 function buildSchedule(p){
  const start=today(),end=p.exam||plus(start,7)
@@ -43,16 +46,17 @@ function buildSchedule(p){
  if(keep.some(x=>!x.done&&(x.date>=end||x.minutes>p.minutes||!p.days.includes(dateAt(x.date).getDay()))))
   throw Error('An edited session conflicts with these settings. Adjust it first or keep its day and time available.')
  const priority=ranking(p),output=[...keep]
- let count=0
+  const nextDue=new Map(priority.map(x=>[x.topic,student.reviewMemory?.[x.topic]?.due||start]))
  for(let d=start;d<end;d=plus(d,1)){
   if(!p.days.includes(dateAt(d).getDay())||keep.some(x=>x.date===d))continue
-  const retry=count%5===3
-  const mainIndex=count-Math.floor((count+1)/5)
-  const item=priority[retry?Math.floor(count/5)%3:mainIndex%priority.length]
-  const mode=retry?(item.mode===0?1:0):item.mode
-  const reason=retry?'Spaced review · '+item.reason:item.reason
+  const eligible=priority.filter(x=>nextDue.get(x.topic)<=d)
+  if(!eligible.length)continue
+  const item=eligible[0]
+  nextDue.set(item.topic,plus(d,student.reviewMemory?.[item.topic]?.interval||3))
+  const repeated=output.some(x=>x.topic===item.topic)
+  const mode=repeated?0:item.mode
+  const reason=repeated?'Spaced review · '+item.reason:item.reason
   output.push({date:d,topic:item.topic,source:item.source,mode,minutes:Math.min(p.minutes,[20,10,15][mode]),time:'16:30',reason})
-  count++
  }
  if(!output.some(x=>x.date>=start&&x.date<end))throw Error('Choose a study day before the exam.')
  return output.sort((a,b)=>a.date.localeCompare(b.date))
@@ -85,7 +89,7 @@ function planView(preview){
   const body=date+`<span class="grow"><span class="round">${text}</span><small>${esc(reason)}</small></span><span class="sessiontype">${modeLabel(x)}</span><span class="slotstatus">${x.done?tag('Done','green','Check'):preview?'':icon('ChevronRight')}</span>`
   return wrap('agendaRow '+(x.date===today()?'today ':'')+(x.done?'finished':''),preview?wrap('slot',body):B('session:'+x.date,body,'slot')+(x.date===today()&&!x.done?B('launch:'+x.date,'Start','btn mini','','ArrowRight'):''))
  }).join('')
- return region('flow planner weekplan',(preview?'':back('progress','Progress'))+heading+two(wrap('row',`<h2>${pretty(weekStart)}</h2>`+nav),wrap('small',`${week.filter(x=>x.done).length} of ${week.length} complete`),'weekline')+wrap('agenda',rows||sub('No sessions this week.'))+
+ return region('flow planner weekplan',(preview?'':back('progress','Progress'))+heading+two(wrap('row',`<h2>${pretty(weekStart)}</h2>`+nav),wrap('small',`${week.filter(x=>x.done).length} of ${week.length} complete`),'weekline')+wrap('view-switch', ['agenda','calendar','board'].map(k=>B('layout:'+k,k[0].toUpperCase()+k.slice(1),planLayout===k?'pale mini':'outline mini','','',`aria-pressed="${planLayout===k}"`)).join(''))+(planLayout==='agenda'?wrap('agenda',rows||sub('No sessions this week.')):alternativePlan(week,preview))+
  (preview?tools(B('accept','Use this plan','btn','Check')+B('discard',student.plan.length?'Keep my plan':'Cancel','txt')):tools(B('suggest','Suggest changes','txt','RefreshCw'))))
 }
 const sessionFor=d=>student.plan.find(x=>x.date===d)

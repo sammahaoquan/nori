@@ -48,7 +48,7 @@ async function importWork(file){
  }
  if(!body&&!file)throw Error('Paste notes or choose a file.')
  const match=detectTopic(body+' '+name)
- schoolwork={file,name,body,marked,topic:match??student.topic,matched:match!==undefined}
+ schoolwork={file,name,body,marked,topic:match??student.topic,matched:match!==undefined,outline:maths.filter(t=>new RegExp('\\b('+t.match+')','i').test(body+' '+name)).slice(0,8).map(t=>({topic:t.id,excerpt:body.slice(0,180)}))}
  show('review')
 }
 function showUpload(){
@@ -65,6 +65,7 @@ function showReview(){
  return region('slim',back('upload','Schoolwork')+title('Check your material',esc(m.name))+original+wrap('fields',
  select('topic',m.matched?'Suggested topic · Check before saving':'Choose the matching topic',topics,m.topic)+
  `<label>${m.marked?'Question and your answer':'Study notes'}<textarea rows="5" id="text" maxlength="24000">${esc(m.body)}</textarea></label>`+
+ (m.outline?.length?field('Topic outline · Check the matches',wrap('sources',m.outline.map(x=>`<label class=pickfile><input type=checkbox name=outline value=${x.topic} checked>${esc(topics[x.topic])}</label>`).join('')))+sub('Matched from the text, not an AI diagnosis. Uncheck anything unrelated.'):sub('No clear topic outline found. Select the topic above.'))+
  (m.marked?`<label>What was wrong and how should you correct it?<textarea rows="3" id="correction"></textarea></label><label class="pickfile"><input type="checkbox" id="confirm"> I checked this correction against my marked work.</label>`:''))+
  tools(B('link',m.marked?'Confirm mistake and learn':'Save and learn','btn','Check')+jump('home','Cancel')))
 }
@@ -77,7 +78,7 @@ const workActions={
   const m=schoolwork,body=value('text'),topic=num('topic')
   if(!body)throw Error('Enter the part you want to study.')
   if(m.marked&&(!value('correction')||!$('#confirm').checked))throw Error('Write and confirm the correction first.')
-  const id=uid(),record={id,topic,name:m.name,marked:m.marked,body,mime:m.file?.type}
+  const id=uid(),record={id,topic,name:m.name,marked:m.marked,body,mime:m.file?.type,outline:all('[name=outline]:checked').map(x=>({topic:+x.value,excerpt:body.slice(0,180)}))}
   student.files.unshift(record)
   if(m.marked)student.mistakes.unshift({id:uid(),topic,q:body.slice(0,200),reason:value('correction'),source:id,level:defaultLevel(),at:Date.now()})
   student.topic=topic
@@ -93,8 +94,10 @@ const workActions={
    releasePreview();previewUrl=URL.createObjectURL(await getFile(f))
    original=`<a class="txt" href="${previewUrl}" target="_blank" rel="noopener">Open original file ↗</a>`
   }
-  modal(esc(f.name),wrap('notepaper mt',esc(f.body))+original+tools(B('studyFile:'+id,'Study topic')+B('configure:'+id,'Plan revision','txt')+B('removeFile:'+id,'Remove','txt red')))
+  modal(esc(f.name),wrap('notepaper mt',esc(f.body))+original+tools(B('studyFile:'+id,'Study topic')+B('sourceQuiz:'+id,'Quiz','outline')+B('sourceCards:'+id,'Flashcards','outline')+B('configure:'+id,'Plan revision','txt')+B('removeFile:'+id,'Remove','txt red')))
  },
+ sourceQuiz(id){setup(fileById(id).topic,0,id)},
+ sourceCards(id){setup(fileById(id).topic,1,id)},
  studyFile(id){return lesson(fileById(id).topic,id)},
  removeFile(id){modal('Remove schoolwork?',sub('Nori will remove the file, text and linked mistake. Completed practice results stay in your history.')+tools(B('deleteFile:'+id,'Remove','danger')+B('close','Cancel','txt')))},
  async deleteFile(id){

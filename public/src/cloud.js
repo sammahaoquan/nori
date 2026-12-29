@@ -29,7 +29,7 @@ const noriCloud=(()=>{
   ])
   const curriculum=unpack(course)?.id,byCode=new Map(unpack(catalog).map(t=>[t.code,t.id]))
   const topicIds=maths.map(t=>byCode.get('4ma1-'+t.id))
-  if(!curriculum||topicIds.some(x=>!x)){show('cloudError');throw Error(missing)}
+  if(!curriculum||topicIds.slice(0,20).some(x=>!x)){show('cloudError');throw Error(missing)}
   const personal=unpack(profile)
   const subject=personal?unpack(await client.from('student_subjects').select('id,preferences,tier,topic_id,goal')
     .eq('student_id',id).eq('curriculum_id',curriculum).maybeSingle()):null
@@ -38,10 +38,10 @@ const noriCloud=(()=>{
   if(personal)Object.assign(data,{name:personal.name||'',grade:personal.grade})
   if(subject)Object.assign(data,{tier:Math.max(0,tiers.indexOf(subject.tier)),topic:Math.max(0,topicIds.indexOf(subject.topic_id)),goal:subject.goal||''})
   if(saved){
-   for(const k of ['recent','sets','mistakes','attempts','plan','prefs','exam'])data[k]=saved[k]??data[k]
+   for(const k of ['recent','sets','mistakes','attempts','plan','prefs','exam','learning','confidence','reviewMemory','topic'])data[k]=saved[k]??data[k]
    if(saved.fileIds.length){
     const rows=unpack(await client.from('sources').select('id,topic_id,filename,mime_type,body,analysis').eq('student_id',id).eq('status','confirmed'))
-    const files=new Map(rows.map(f=>[f.id,{id:f.id,topic:topicIds.indexOf(f.topic_id),name:f.filename,mime:f.mime_type,body:f.body,marked:!!f.analysis?.marked}]))
+    const files=new Map(rows.map(f=>[f.id,{id:f.id,topic:topicIds.indexOf(f.topic_id)>=0?topicIds.indexOf(f.topic_id):(f.analysis?.topic??0),name:f.filename,mime:f.mime_type,body:f.body,marked:!!f.analysis?.marked,outline:f.analysis?.outline||[]}]))
     data.files=saved.fileIds.map(key=>files.get(key)).filter(Boolean)
    }
   }
@@ -54,7 +54,7 @@ const noriCloud=(()=>{
  async function writeSource(meta,file){
   const id=session.id,path=file?pathFor(id,meta.id):null
   const row={id:meta.id,student_id:id,topic_id:session.topicIds[meta.topic],filename:meta.name,
-   mime_type:meta.mime||null,storage_path:path,body:meta.body,status:file?'pending':'confirmed',analysis:{marked:meta.marked}}
+   mime_type:meta.mime||null,storage_path:path,body:meta.body,status:file?'pending':'confirmed',analysis:{marked:meta.marked,outline:meta.outline||[],topic:meta.topic}}
   unpack(await client.from('sources').insert(row))
   if(file){
    const up=await bucket.upload(path,file.blob,{contentType:meta.mime,upsert:false})
@@ -95,12 +95,12 @@ const noriCloud=(()=>{
   }
   // These are the student's own resumable study data. Never write authoritative
   // grading or billing rows from a browser using a publishable key.
-  const {recent,sets,mistakes,attempts,plan,prefs,exam}=student
+  const {recent,sets,mistakes,attempts,plan,prefs,exam,learning,confidence,reviewMemory}=student
   const preferences={...s.otherPrefs,noriRevision:s.revision+1,noriV1:{
-   recent,sets,mistakes,attempts,plan,prefs,exam,fileIds:student.files.map(f=>f.id)
+   recent,sets,mistakes,attempts,plan,prefs,exam,learning,confidence,reviewMemory,topic:student.topic,fileIds:student.files.map(f=>f.id)
   }}
   const record={student_id:s.id,curriculum_id:s.curriculum,tier:tiers[student.tier],
-   topic_id:s.topicIds[student.topic],goal:student.goal,preferences}
+   topic_id:s.topicIds[student.topic]||null,goal:student.goal,preferences}
   let op
   if(!s.subject)op=client.from('student_subjects').insert(record)
   else{
@@ -120,7 +120,7 @@ const noriCloud=(()=>{
   }
   if(!res.data.session){register=false;show('confirmEmail');return}
   await hydrate(res.data.user)
-  register=false;show(student.name?'home':'profile')
+  register=false;show(student.name&&student.learning?.completed?'home':'profile')
  }
  async function logout(){
   active=false
@@ -143,7 +143,7 @@ const noriCloud=(()=>{
    return
   }
   if(resetting){show('changePassword');return}
-  await hydrate(user);show(student.name?'home':'profile')
+  await hydrate(user);show(student.name&&student.learning?.completed?'home':'profile')
  }
  async function recover(){
   const email=value('email').toLowerCase()
